@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
     while (history.length && history[0].role !== 'user') history.shift();
     if (!history.length) return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-    const models = ['gemini-2.5-flash', 'gemini-flash-latest', MODEL, 'gemini-2.5-flash-lite'].filter((m, i, a) => a.indexOf(m) === i);
+    const models = ['gemini-flash-latest', MODEL, 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
     let lastErr = '', lastStatus = 0;
     for (const model of models) {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -139,14 +139,14 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           system_instruction: { parts: [{ text: systemPrompt(p) }] },
           contents: history,
-          generationConfig: { temperature: 0.8, maxOutputTokens: 1200, thinkingConfig: { thinkingBudget: model.includes('lite') ? 0 : 256 } },
+          generationConfig: { temperature: 0.8, maxOutputTokens: 1500 },
         }),
       });
       const j = await r.json().catch(() => ({}));
       const text = (j?.candidates?.[0]?.content?.parts || []).map((x: { text?: string }) => x.text || '').join('').trim();
       if (r.ok && text) return new Response(JSON.stringify({ text, model }), { headers: { ...cors, 'Content-Type': 'application/json' } });
-      lastStatus = r.status; lastErr = `${model}: ${j?.error?.status || ''} ${j?.error?.message || (r.ok ? 'empty reply' : '')}`.slice(0, 300);
-      if (r.status === 400 || r.status === 401 || r.status === 403) break; // key problem, other models won't help
+      lastStatus = r.status; lastErr += `${model}: ${r.status} ${j?.error?.message || (r.ok ? 'empty reply' : '')} | `.slice(0, 200);
+      if (r.status === 401 || r.status === 403) break; // key problem, other models won't help
     }
     return new Response(JSON.stringify({ error: 'ai_failed', status: lastStatus, detail: lastErr }), { status: 502, headers: { ...cors, 'Content-Type': 'application/json' } });
   } catch (_e) {
