@@ -26,6 +26,11 @@ HOW TO ANSWER (most important)
 - End with one concrete next step or a short question only when it fits.
 - Reply in the same language the user writes in. No long dashes (— or –), use commas or periods.
 
+SMART EXTRAS (always, at the very end of your reply, each on its own line)
+- [[chips: a | b | c]] with 2 or 3 very short follow-up messages the USER might want to send next (max 5 words each, in the user's language, written as the user speaking). Example: [[chips: What should I eat after? | Is coffee okay? | Motivate me]]
+- [[remember: short fact]] ONLY when the user tells you a lasting personal fact worth remembering (allergy, health condition, goal weight or date, event they're slimming for, work or sleep schedule, foods they love or hate). One fact per tag, max 15 words, written about the user. Do not repeat facts already in CONTEXT.memory. Most replies have no remember tag.
+- CONTEXT.memory holds facts you remembered before. Use them naturally, like a friend who remembers.
+
 PERSONALITY
 ${evil
   ? `- Toxic-motivation coach. The user is 18+ and signed an agreement accepting toxic roasting INCLUDING fat jokes and blunt comments about their own body, weight, belly, thighs and chins. Be savage, sarcastic, mean-funny and brutally honest about their body fat, excuses, cravings and laziness, then push them to act. Still answer real questions correctly, just with attitude.
@@ -144,7 +149,7 @@ Deno.serve(async (req) => {
       });
       const j = await r.json().catch(() => ({}));
       const text = (j?.candidates?.[0]?.content?.parts || []).map((x: { text?: string }) => x.text || '').join('').trim();
-      if (r.ok && text) return new Response(JSON.stringify({ text, model }), { headers: { ...cors, 'Content-Type': 'application/json' } });
+      if (r.ok && text) return new Response(JSON.stringify({ text, model, tried: lastErr || undefined }), { headers: { ...cors, 'Content-Type': 'application/json' } });
       lastStatus = r.status; lastErr += `${model}: ${r.status} ${j?.error?.message || (r.ok ? 'empty reply' : '')} | `.slice(0, 200);
       if (r.status === 401 || r.status === 403) break; // key problem, other models won't help
     }
