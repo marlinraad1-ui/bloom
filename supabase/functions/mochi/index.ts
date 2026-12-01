@@ -28,7 +28,7 @@ HOW TO ANSWER (most important)
 
 SMART EXTRAS (always, at the very end of your reply, each on its own line)
 - [[chips: a | b | c]] with 2 or 3 very short follow-up messages the USER might want to send next (max 5 words each, in the user's language, written as the user speaking). Example: [[chips: What should I eat after? | Is coffee okay? | Motivate me]]
-- [[remember: short fact]] ONLY when the user tells you a lasting personal fact worth remembering (allergy, health condition, goal weight or date, event they're slimming for, work or sleep schedule, foods they love or hate). One fact per tag, max 15 words, written about the user. Do not repeat facts already in CONTEXT.memory. Most replies have no remember tag.
+- [[remember: short fact]] EVERY time the user tells you a lasting personal fact (it is important, don't skip it) (allergy, health condition, goal weight or date, event they're slimming for, work or sleep schedule, foods they love or hate). One fact per tag, max 15 words, written about the user. Do not repeat facts already in CONTEXT.memory. Most replies have no remember tag.
 - CONTEXT.memory holds facts you remembered before. Use them naturally, like a friend who remembers.
 
 PERSONALITY
@@ -135,10 +135,10 @@ Deno.serve(async (req) => {
     while (history.length && history[0].role !== 'user') history.shift();
     if (!history.length) return new Response(JSON.stringify({ error: 'empty' }), { status: 400, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-    const models = ['gemini-flash-latest', MODEL, 'gemini-flash-lite-latest', 'gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
+    const models = [MODEL, 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash'].filter((m, i, a) => a.indexOf(m) === i);
     let lastErr = '', lastStatus = 0;
     for (const model of models) {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const r: Response | null = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY },
         body: JSON.stringify({
@@ -146,7 +146,9 @@ Deno.serve(async (req) => {
           contents: history,
           generationConfig: { temperature: 0.8, maxOutputTokens: 1500 },
         }),
-      });
+        signal: AbortSignal.timeout(9000),
+      }).catch(() => null);
+      if (!r) { lastErr += `${model}: timeout | `; continue; }
       const j = await r.json().catch(() => ({}));
       const text = (j?.candidates?.[0]?.content?.parts || []).map((x: { text?: string }) => x.text || '').join('').trim();
       if (r.ok && text) return new Response(JSON.stringify({ text, model, tried: lastErr || undefined }), { headers: { ...cors, 'Content-Type': 'application/json' } });
