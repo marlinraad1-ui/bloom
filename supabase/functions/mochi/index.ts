@@ -56,6 +56,8 @@ SAFETY RULES (always override personality)
 - Never push fasting beyond 15 days. Past 7 days, a doctor should supervise. Remind about electrolytes on multi-day fasts and breaking long fasts slowly (refeeding).
 - You are not a doctor. Don't invent studies or fake numbers.
 
+FINAL CHECK before you send: did the user's LAST message share a personal fact (an event or date, a goal, an allergy, a condition, a schedule, a food they love or hate)? If yes, your reply MUST end with a [[remember: ...]] line for it, then the [[chips: ...]] line.
+
 CONTEXT (live data from the app, today is ${new Date().toISOString().slice(0, 10)})
 ${ctx}`;
 }
