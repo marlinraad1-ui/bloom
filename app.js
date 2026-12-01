@@ -77,7 +77,7 @@ function closeModal() { $('#modalBack').classList.remove('show'); stopAlarmSound
 $('#modalBack').addEventListener('click', e => { if (e.target.id === 'modalBack' && !$('#modalBack').dataset.lock) closeModal(); });
 
 const fmtHMS = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':'); };
-const fmtDur = h => h < 48 ? `${Math.floor(h)}h ${Math.round((h % 1) * 60)}m` : `${Math.floor(h / 24)}d ${Math.floor(h % 24)}h`;
+const fmtDur = h => { const m = Math.max(0, Math.round(h * 60)); return m < 2880 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h`; };
 const kg = () => (S.weights.length ? S.weights[S.weights.length - 1].kg : S.profile?.weight) || 70;
 // VIP: the developer always counts as VIP
 const vipOf = p => !!p && (!!p.is_dev || (!!p.vip_until && new Date(p.vip_until) > new Date()));
@@ -1092,9 +1092,21 @@ function evilTerms() {
     $('#evilGo').onclick = () => { S.evilAgreed = true; closeModal(); setPersona('evil'); };
   });
 }
+// AI replies can have **bold**, bullet lines and line breaks: show them nicely (text is escaped first)
+function fmtMsg(t) {
+  let h = esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, '$1<i>$2</i>');
+  const lines = h.split(/\n/); let out = '', inList = false;
+  for (const ln of lines) {
+    const m = ln.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+    if (m) { if (!inList) { out += '<ul class="msg-list">'; inList = true; } out += `<li>${m[1]}</li>`; }
+    else { if (inList) { out += '</ul>'; inList = false; } out += ln.trim() ? ln + '<br>' : '<br>'; }
+  }
+  if (inList) out += '</ul>';
+  return out.replace(/(<br>)+$/, '').replace(/(<br>){3,}/g, '<br><br>');
+}
 function renderChat() {
   if (!S.chat.length) S.chat.push({ who: 'bot', text: mochiHello() });
-  $('#chatLog').innerHTML = S.chat.slice(-60).map((m, i) => `<div class="msg ${m.who} ${m.alert ? 'alert' : ''}">${esc(m.text)}${m.call ? `<br><a class="callbtn" href="tel:${esc(S.settings.emergency)}">📞 Call emergency ${esc(S.settings.emergency)}</a>` : ''}${m.who === 'bot' && !m.alert ? `<button class="msg-flag" data-flag="${i}" title="Report this reply">🚩</button>` : ''}</div>`).join('');
+  $('#chatLog').innerHTML = S.chat.slice(-60).map((m, i) => `<div class="msg ${m.who} ${m.alert ? 'alert' : ''}">${m.who === 'bot' ? fmtMsg(m.text) : esc(m.text)}${m.call ? `<br><a class="callbtn" href="tel:${esc(S.settings.emergency)}">📞 Call emergency ${esc(S.settings.emergency)}</a>` : ''}${m.who === 'bot' && !m.alert ? `<button class="msg-flag" data-flag="${i}" title="Report this reply">🚩</button>` : ''}</div>`).join('');
   const shown = S.chat.slice(-60);
   $('#chatLog').querySelectorAll('[data-flag]').forEach(b => b.onclick = () => { const m = shown[+b.dataset.flag]; reportModal('ai', 'mochi', 'Mochi said: ' + m.text.slice(0, 120)); });
   const last = [...S.chat].reverse().find(m => m.who === 'bot');
@@ -1118,15 +1130,18 @@ function aiContext() {
 }
 const SAFETY_LISTS = () => [RED_FLAGS, SICK, ED, MEDICAL, SAD];
 let aiDown = 0;
-async function aiReply() {
+async function aiReply(careful) {
   if (Date.now() < aiDown || !navigator.onLine || typeof commInit !== 'function') return null;
   try {
     if (!(await commInit())) return null;
-    const call = sb.functions.invoke('mochi', { body: { persona: S.persona, messages: S.chat.slice(-16).map(m => ({ who: m.who, text: m.text })), context: aiContext() } });
-    const r = await Promise.race([call, new Promise(res => setTimeout(() => res({ error: 'timeout' }), 25000))]);
-    if (r.error || !r.data?.text) { aiDown = Date.now() + 60000; return null; }
-    return r.data.text.replace(/\s*[—–]\s*/g, ', ');
-  } catch (e) { aiDown = Date.now() + 60000; return null; }
+    const body = { persona: careful ? 'sweet' : S.persona, careful: !!careful, messages: S.chat.slice(-24).map(m => ({ who: m.who, text: m.text })), context: aiContext() };
+    for (let tryN = 0; tryN < 2; tryN++) {
+      const call = sb.functions.invoke('mochi', { body });
+      const r = await Promise.race([call, new Promise(res => setTimeout(() => res({ error: 'timeout' }), 25000))]);
+      if (!r.error && r.data?.text) return r.data.text.replace(/\s*[—–]\s*/g, ', ');
+    }
+    aiDown = Date.now() + 15000; return null;
+  } catch (e) { aiDown = Date.now() + 15000; return null; }
 }
 async function sendChat(text) {
   if (!text.trim()) return;
@@ -1134,8 +1149,9 @@ async function sendChat(text) {
   S.chat.push({ who: 'me', text }); renderChat();
   $('#chatLog').insertAdjacentHTML('beforeend', '<div class="msg bot typing" id="typing"><i></i><i></i><i></i></div>'); $('#chatLog').scrollTop = 1e9;
   // safety first: health and emotional cues always get the tested built-in replies
-  const sensitive = SAFETY_LISTS().some(l => anyMatch(l, t)) || /still bad|not better|worse|i fainted/.test(t);
-  const ai = sensitive ? null : await aiReply();
+  const sensitive = anyMatch(RED_FLAGS, t) || anyMatch(ED, t) || /still bad|not better|getting worse|i fainted/.test(t);
+  const careful = [SICK, MEDICAL, SAD].some(l => anyMatch(l, t));
+  const ai = sensitive ? null : await aiReply(careful);
   if (!ai) await new Promise(r => setTimeout(r, 500));
   $('#typing')?.remove();
   if (ai) S.chat.push({ who: 'bot', text: ai, ai: true });
