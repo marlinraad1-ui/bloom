@@ -289,3 +289,48 @@ const css = `
 `;
 const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 })();
+
+// ================= CHAT 4: centered header icons + live moving background =================
+(function () {
+  ['#switchMochi', '#mochiMem'].forEach(s => { const b = $(s); if (b) b.removeAttribute('style'); });
+  const card = $('.chatcard'); if (!card || $('.c-live')) return;
+  const live = document.createElement('div'); live.className = 'c-live'; live.setAttribute('aria-hidden', 'true');
+  const floaters = Array.from({ length: 10 }, (_, i) => {
+    const left = (i * 37 + 7) % 92 + 2, dur = 9 + (i * 7) % 8, delay = -((i * 3.1) % dur), size = .7 + ((i * 5) % 6) / 10;
+    return `<span class="c-float" style="left:${left}%;--dur:${dur}s;--delay:${delay}s;--s:${size}"></span>`;
+  }).join('');
+  live.innerHTML = `<i class="c-blob b1"></i><i class="c-blob b2"></i><i class="c-blob b3"></i>${floaters}`;
+  card.prepend(live);
+})();
+(function () {
+  const css = `
+.c-hbtn { padding: 0 !important; line-height: 1; font-size: 1.1rem; text-align: center; display: grid; place-items: center; }
+.c-hbtn img { width: 20px; height: 20px; display: block; margin: 0; }
+.chatcard { position: relative; isolation: isolate; }
+.chatcard > *:not(.c-live) { position: relative; z-index: 1; }
+.c-live { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.c-blob { position: absolute; width: 60%; aspect-ratio: 1; border-radius: 50%; filter: blur(40px); opacity: .45; }
+.c-blob.b1 { background: color-mix(in srgb, var(--accent) 60%, #fff); top: -10%; left: -15%; animation: blobA 18s ease-in-out infinite; }
+.c-blob.b2 { background: #c9a6ff; bottom: 5%; right: -20%; animation: blobB 22s ease-in-out infinite; }
+.c-blob.b3 { background: #9ed8ff; top: 40%; left: 20%; width: 45%; opacity: .3; animation: blobC 26s ease-in-out infinite; }
+@keyframes blobA { 50% { transform: translate(35%, 45%) scale(1.15); } }
+@keyframes blobB { 50% { transform: translate(-40%, -35%) scale(.9); } }
+@keyframes blobC { 33% { transform: translate(30%, -30%) scale(1.2); } 66% { transform: translate(-25%, 20%) scale(.85); } }
+.c-float { position: absolute; bottom: -24px; width: calc(14px * var(--s)); height: calc(14px * var(--s)); opacity: 0;
+  animation: cFloat var(--dur) linear var(--delay) infinite;
+  background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff7eb0' d='M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z'/%3E%3C/svg%3E"); }
+.c-float:nth-child(3n) { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23b48cff' d='M12 2l2.4 7.2H22l-6 4.4 2.3 7.4L12 16.6 5.7 21l2.3-7.4-6-4.4h7.6z'/%3E%3C/svg%3E"); }
+.c-float:nth-child(4n) { background-image: none; border-radius: 50%; border: 1.5px solid color-mix(in srgb, var(--accent) 50%, #fff); }
+@keyframes cFloat { 0% { transform: translate(0, 0) rotate(0); opacity: 0; } 10% { opacity: .55; } 50% { transform: translate(18px, -45vh) rotate(20deg); } 90% { opacity: .35; } 100% { transform: translate(-10px, -95vh) rotate(-15deg); opacity: 0; } }
+.chatcard .chat { background-color: transparent; animation: patternDrift 30s linear infinite; }
+@keyframes patternDrift { to { background-position: 120px -120px; } }
+.chatcard { background: color-mix(in srgb, var(--card) 88%, transparent) !important; }
+.chatcard.evil { background: #140709 !important; }
+.chatcard.evil .c-blob.b1 { background: #e0283c; opacity: .35; }
+.chatcard.evil .c-blob.b2 { background: #ff7a1a; opacity: .25; }
+.chatcard.evil .c-blob.b3 { background: #7a0f1c; opacity: .4; }
+.chatcard.evil .c-float { background-image: none !important; border: 0; border-radius: 50%; background: radial-gradient(circle, #ffb347, #ff4d2e 55%, transparent 70%) !important; filter: blur(.3px); }
+@media (prefers-reduced-motion: reduce) { .c-blob, .c-float, .chatcard .chat { animation: none !important; } .c-float { display: none; } }
+`;
+  const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+})();
